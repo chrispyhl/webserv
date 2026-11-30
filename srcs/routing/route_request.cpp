@@ -45,14 +45,14 @@ Response route_request(const HttpRequest &req, const ListenAddress &addr, const 
 			return (handle_get(req, server_config, location_config));
 		else
 			// TODO: handle other methods!
-			return (build_error_response(404));
+			return (build_error_response(501)); // "Not Implemented"
 	}
 	// not allowed!
 	else
 	{
 		Response res = build_error_response(405);
 		// NOTE: usually, the error code and msg are enough for error responses; 405 is a special case: HTTP requires an Allow header to go with it
-		res.addHeader("Allow", build_method_header_value(location_config.allowedMethods()));
+		res.addHeader("allow", build_method_header_value(location_config.allowedMethods()));
 		return (res);
 	}
 }
