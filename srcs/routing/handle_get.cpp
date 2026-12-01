@@ -196,5 +196,5 @@ Response handle_get(const HttpRequest &req, const ServerConfig &server_config, c
 	if (target_type == IS_DIR)
 		return (handle_get_directory(disk_path, location_config, req));
 	// only possibility left: IS_OTHER, which means its a device file (like /dev/zero), a socket or a named pipe
-	return (build_error_response(403)); // "Forbidden"
+	return (build_error_response(404)); // "Not Found", nginx behavior
 }
