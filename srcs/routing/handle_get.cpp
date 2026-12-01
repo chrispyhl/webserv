@@ -37,6 +37,57 @@ static Response build_get_file_response(const std::string &disk_path)
 	return (res);
 }
 
+// converts string to percent encoding for usage within <href> (% + 2-digit-hexcode for specific chars that are otherwise not displayable)
+static std::string encode_string(const std::string &str)
+{
+	std::string res;
+	std::string safe_chars = "-._~/";
+	std::string hex_chars = "0123456789ABCDEF";
+	for (char signed_c : str)
+	{
+		unsigned char c = static_cast<unsigned char>(signed_c);
+		// character fine to copy as is?
+		if (isdigit(c) || isalpha(c) || safe_chars.find(c) != std::string::npos)
+			res += c;
+		// character needs conversion!
+		else
+		{
+			res += "%";
+			// example: SPACE is decimal 32; first digit is (32/16=)2; second digit is (32%16=)0 --> code: "%20"
+			res += hex_chars[c / 16]; // ((c < 16) == 0) leads to a 0 being added; great, since percent codes always need two digits
+			res += hex_chars[c % 16];
+		}
+	}
+	return (res);
+}
+
+// converts string to include specific HTML-escaped characters for presented HTML text
+static std::string escape_string(const std::string &str)
+{
+	std::string res;
+	for (const char c : str)
+	{
+		switch (c)
+		{
+			case ('<'):
+				res += "&lt;"; // = "less than"
+				break;
+			case ('>'):
+				res += "&gt;"; // = "greater than"
+				break;
+			case ('&'):
+				res += "&amp;"; // = ampersand
+				break;
+			case ('\"'):
+				res += "&quot;"; // = quote
+				break;
+			default:
+				res += c;
+		}
+	}
+	return (res);
+}
+
 static Response build_autoindex_response(const std::string &disk_path, const HttpRequest &req)
 {
 	std::error_code ec;
@@ -78,13 +129,13 @@ static Response build_autoindex_response(const std::string &disk_path, const Htt
 	if (req_path != "/")
 		req_path += "/";
 	std::string body = "<html>\n";
-	body += "<head><title>Index of " + req_path + "</title></head>\n";
+	body += "<head><title>Index of " + escape_string(req_path) + "</title></head>\n";
 	body += "<body>";
-	body += "<h1>Index of " + req_path + "</h1><hr><pre>\n";
+	body += "<h1>Index of " + escape_string(req_path) + "</h1><hr><pre>\n";
 	if (req_path != "/") // safeguard: can't escape beyond server root
-		body += "<a href=\"" + req_path + "../\">../</a>\n";
+		body += "<a href=\"" + encode_string(req_path) + "../\">../</a>\n";
 	for (const std::string &s : list)
-		body += "<a href=\"" + req_path + s + "\">" + s + "</a>\n";
+		body += "<a href=\"" + encode_string(req_path + s) + "\">" + escape_string(s) + "</a>\n";
 	body += "</pre><hr></body>";
 	body += "</html>";
 
@@ -129,9 +180,9 @@ static Response handle_get_directory(const std::string &disk_path, const Locatio
 
 Response handle_get(const HttpRequest &req, const ServerConfig &server_config, const LocationConfig &location_config)
 {
-	// configred error pages will need server_config later
+	// configured error pages will need server_config later
 	(void)server_config;
-	
+
 	std::string disk_path = resolve_to_disk_path(req.get_path(), location_config);
 	DiskPathTarget target_type = identify_disk_path_target(disk_path);
 	if (target_type == NOT_FOUND)
