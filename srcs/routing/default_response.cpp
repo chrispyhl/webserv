@@ -1,15 +1,15 @@
 #include "Response.hpp"
-#include "error_response.hpp"
+#include "default_response.hpp"
 
 #include <cstddef>
 #include <string>
 
-Response build_error_response(std::size_t error_code)
+Response build_default_response(std::size_t code)
 {
-	Response response(error_code);
+	Response response(code);
 
-	response.addHeader("Content-Type", "text/html");
-	std::string title_text = std::to_string(error_code) + " " + get_status_text(error_code);
+	response.addHeader("content-type", "text/html");
+	std::string title_text = std::to_string(code) + " " + get_status_text(code);
 
 	// title = text in browser tab
 	// h1 = big heading

@@ -3,7 +3,7 @@
 #include "Request.hpp"
 #include "Response.hpp"
 #include "ServerConfig.hpp"
-#include "error_response.hpp"
+#include "default_response.hpp"
 #include "handle_helpers.hpp"
 
 #include <filesystem> // for std::filesystem::path
@@ -20,7 +20,7 @@ static Response build_get_file_response(const std::string &disk_path)
 	std::ifstream filestream(disk_path, std::ios_base::binary);
 	// check if readable (catches "chmod 000")
 	if (!filestream.is_open())
-		return (build_error_response(403));
+		return (build_default_response(403));
 
 	// every stream has internal buffer object; filestream can write its whole content into std::ostringstream's buffer with ">>"
 	std::ostringstream buffer_dump;
@@ -28,7 +28,7 @@ static Response build_get_file_response(const std::string &disk_path)
 	// if something went wrong (like disk error) while reading, filestream stops before the end of the file and its eof flag stays unset
 	// extremely rare, but checked here anyway
 	if (!filestream.eof())
-		return (build_error_response(500));
+		return (build_default_response(500));
 
 	Response res(200);
 	res.addHeader("content-type", get_content_type(disk_path));
@@ -98,7 +98,7 @@ static Response build_autoindex_response(const std::string &disk_path, const Htt
 
 	// something went wrong: most likely folder can be entered but not read
 	if (ec)
-		return (build_error_response(403)); // "Forbidden"
+		return (build_default_response(403)); // "Forbidden"
 
 	// dir_it is smart: .begin() = the iterator itself, .end() = an empty directory_iterator, so a range-based for loop works
 	for (const std::filesystem::directory_entry &entry : dir_it)
@@ -165,7 +165,7 @@ static Response handle_get_directory(const std::string &disk_path, const Locatio
 		std::string joined_path_string = joined_path.string();
 		DiskPathTarget path_target = identify_disk_path_target(joined_path_string);
 		if (path_target == NO_PERM)
-			return (build_error_response(403));
+			return (build_default_response(403));
 		if (path_target == IS_FILE)
 			return (build_get_file_response(joined_path_string));
 	}
@@ -175,7 +175,7 @@ static Response handle_get_directory(const std::string &disk_path, const Locatio
 		return (build_autoindex_response(disk_path, req));
 
 	// CASE 3: error
-	return (build_error_response(403)); // "Forbidden" = nginx behavior
+	return (build_default_response(403)); // "Forbidden" = nginx behavior
 }
 
 Response handle_get(const HttpRequest &req, const ServerConfig &server_config, const LocationConfig &location_config)
@@ -186,15 +186,15 @@ Response handle_get(const HttpRequest &req, const ServerConfig &server_config, c
 	std::string disk_path = resolve_to_disk_path(req.get_path(), location_config);
 	DiskPathTarget target_type = identify_disk_path_target(disk_path);
 	if (target_type == NOT_FOUND)
-		return (build_error_response(404));
+		return (build_default_response(404));
 	if (target_type == NO_PERM)
-		return (build_error_response(403));
+		return (build_default_response(403));
 	if (target_type == OTHER_ERR)
-		return (build_error_response(500));
+		return (build_default_response(500));
 	if (target_type == IS_FILE)
 		return (build_get_file_response(disk_path));
 	if (target_type == IS_DIR)
 		return (handle_get_directory(disk_path, location_config, req));
 	// only possibility left: IS_OTHER, which means its a device file (like /dev/zero), a socket or a named pipe
-	return (build_error_response(404)); // "Not Found", nginx behavior
+	return (build_default_response(404)); // "Not Found", nginx behavior
 }

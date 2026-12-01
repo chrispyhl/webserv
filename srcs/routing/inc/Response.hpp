@@ -45,5 +45,5 @@ class Response
 };
 
 // free function: status code -> status text (404 -> "Not Found")
-// used by toString() and error_response()
+// used by toString() and build_default_response()
 std::string get_status_text(std::size_t status_code);

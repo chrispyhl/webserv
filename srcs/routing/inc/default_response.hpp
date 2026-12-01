@@ -4,4 +4,4 @@
 
 #include <string>
 
-Response build_error_response(std::size_t error_code);
+Response build_default_response(std::size_t code);
