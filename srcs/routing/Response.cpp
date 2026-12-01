@@ -21,9 +21,10 @@ static const std::map<std::size_t, std::string> CODE_CATALOGUE = {
 	{ 408, "Request Timeout" },
 	{ 413, "Content Too Large" },
 	{ 414, "URI Too Long" },
+	{ 418, "I'm a teapot" },
 	{ 431, "Request Header Fields Too Large" },
 	{ 500, "Internal Server Error" },
-	{ 501, "Not Implemented" }, 
+	{ 501, "Not Implemented" },
 	{ 502, "Bad Gateway" },
 	{ 504, "Gateway Timeout" },
 	{ 505, "HTTP Version Not Supported" }
@@ -120,14 +121,19 @@ std::string get_status_text(std::size_t status_code)
 {
 	auto found = CODE_CATALOGUE.find(status_code);
 
+	// code found in catalogue -> return associated text
 	if (found != CODE_CATALOGUE.end())
 		return (found->second);
 
-	// TODO: agree on proper message
+	// TODO: agree on proper message for other HTTP response status codes
 	switch (status_code / 100)
 	{
+		case (1):
+			return ("information");
+		case (2):
+			return ("success");
 		case (3):
-			return ("redirect");
+			return ("redirect"); // NOTE: not all 3xx are redirect
 		case (4):
 			return ("client error");
 		case (5):
