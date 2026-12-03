@@ -6,13 +6,16 @@
 /*   By: craabe <craabe@42>                         +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/20 17:26:32 by cpohl             #+#    #+#             */
-/*   Updated: 2026/12/01 16:55:45 by craabe           ###   ########.fr       */
+/*   Updated: 2026/12/03 13:06:21 by craabe           ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Server.hpp"
 #include "route_request.hpp"
 #include "default_response.hpp"
+#include "CgiOrder.hpp"
+
+#include <variant>
 
 void	Server::mark_for_removal(int fd, std::vector<int>& fds_to_remove){
 	if(!vector_contains(fds_to_remove, fd))
@@ -105,9 +108,13 @@ void	Server::receive_data(size_t i, std::vector<int>& fds_to_remove){
 				std::cout <<  GREEN << "Request complete! Method: " << client.request.get_method() 
 				<< " Path: " << client.request.get_path() << RESET << std::endl;
 
-
 				// Response
-				Response	res = route_request(client.request, client.listen_address, _config);
+				std::variant<Response, CgiOrder>	route_result = route_request(client.request, client.listen_address, _config);
+
+				Response	res = build_default_response(501);	// "Not Implemented"; dummy to use while route_request can't return a CgiOrder yet
+
+				if (std::holds_alternative<Response>(route_result))
+					res = std::get<Response>(route_result);
 
 				std::cout << GREEN << client.request.get_method() << " " << client.request.get_path() << " -> " 
 				<< res.statusCode() << " " << get_status_text(res.statusCode()) << RESET << std::endl;

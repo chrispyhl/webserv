@@ -4,8 +4,8 @@
 #include "ListenAddress.hpp"
 #include "Request.hpp"
 #include "Response.hpp"
-#include "LocationConfig.hpp"
+#include "CgiOrder.hpp"
 
-#include <string>
+#include <variant>
 
-Response route_request(const HttpRequest &req, const ListenAddress &addr, const Config &config);
+std::variant<Response, CgiOrder> route_request(const HttpRequest &req, const ListenAddress &addr, const Config &config);

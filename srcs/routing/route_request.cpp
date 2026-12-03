@@ -12,6 +12,7 @@
 
 #include <set>
 #include <string>
+#include <variant>
 #include <vector>
 
 static std::string build_method_header_value(const std::set<std::string> &allowed_methods)
@@ -61,7 +62,7 @@ static Response build_return_response(const Return &r)
 	return (build_default_response(r.code));
 }
 
-Response route_request(const HttpRequest &req, const ListenAddress &addr, const Config &config)
+std::variant<Response, CgiOrder> route_request(const HttpRequest &req, const ListenAddress &addr, const Config &config)
 {
 	// find relevant server
 	const ServerConfig &server_config = config.selectServer(addr, req.get_header("Host"));
