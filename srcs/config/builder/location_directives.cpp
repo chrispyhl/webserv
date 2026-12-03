@@ -55,6 +55,7 @@ std::pair<std::string, std::string> parse_cgi_handler_pair(const Directive &d)
 	std::string interpreter = "";
 	if (d.args.size() == 2)
 		// validity of interpreter path is not checked at parse time
+		// TODO: throw if interpreter path is not absolute (CgiOrder promises an absolute interpreter); only warn on stderr if it doesn't exist / isn't executable
 		interpreter = d.args[1];
 	std::pair<std::string, std::string> pair = { extension, interpreter };
 	return (pair);

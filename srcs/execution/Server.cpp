@@ -6,13 +6,16 @@
 /*   By: craabe <craabe@42>                         +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/20 17:26:32 by cpohl             #+#    #+#             */
-/*   Updated: 2026/11/27 11:16:19 by craabe           ###   ########.fr       */
+/*   Updated: 2026/12/03 13:06:21 by craabe           ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 #include "Server.hpp"
 #include "route_request.hpp"
-#include "error_response.hpp"
+#include "default_response.hpp"
+#include "CgiOrder.hpp"
+
+#include <variant>
 
 void	Server::mark_for_removal(int fd, std::vector<int>& fds_to_remove){
 	if(!vector_contains(fds_to_remove, fd))
@@ -30,7 +33,7 @@ void	Server::check_timeouts(std::vector<int>& fds_to_remove){
 		if (now - client.last_activity >= timeout_sec){
 			if (!client.should_close){
 				std::cerr << YELLOW << "Client timeout (408) on fd: " << client_fd << RESET << std::endl;
-				Response	res_timeout = build_error_response(408);
+				Response	res_timeout = build_default_response(408);
 				res_timeout.setCloseConnection(true);
 				client.send_buffer.append(res_timeout.toString());
 				client.should_close = true;
@@ -105,9 +108,13 @@ void	Server::receive_data(size_t i, std::vector<int>& fds_to_remove){
 				std::cout <<  GREEN << "Request complete! Method: " << client.request.get_method() 
 				<< " Path: " << client.request.get_path() << RESET << std::endl;
 
-
 				// Response
-				Response	res = route_request(client.request, client.listen_address, _config);
+				std::variant<Response, CgiOrder>	route_result = route_request(client.request, client.listen_address, _config);
+
+				Response	res = build_default_response(501);	// "Not Implemented"; dummy to use while route_request can't return a CgiOrder yet
+
+				if (std::holds_alternative<Response>(route_result))
+					res = std::get<Response>(route_result);
 
 				std::cout << GREEN << client.request.get_method() << " " << client.request.get_path() << " -> " 
 				<< res.statusCode() << " " << get_status_text(res.statusCode()) << RESET << std::endl;
@@ -127,7 +134,7 @@ void	Server::receive_data(size_t i, std::vector<int>& fds_to_remove){
 			}
 			else if (state == STATE_ERROR){
 				std::cerr << RED << "HTTP Parse Error! Closing connection." << RESET << std::endl;
-				Response	res_err = build_error_response(client.request.get_error_code());
+				Response	res_err = build_default_response(client.request.get_error_code());
 				res_err.setCloseConnection(true);
 				client.send_buffer.append(res_err.toString());
 				client.should_close = true;

@@ -156,3 +156,21 @@ server {
 - webserv sends all header names in lowercase (`content-type`)
 - HTTP treats header names as case-insensitive, so both are valid
 - reason: header names are stored in lowercase, so the same header can't end up twice under different spellings (`Content-Type` + `content-type` are duplicates for webserv)
+
+**24) `index` file names**
+- not emulated: NGINX treats `index /index.html` as a path from the site's top folder; webserv throws
+- not emulated: NGINX accepts `..` that leads out of the root folder (`index ../secret.html`); webserv throws
+- `..` that stays inside is fine (`index sub/../index.html`)
+- reason: mainly a guard against typos; the config is written by the server's admin, not by clients, so nobody is expected to escape the root folder on purpose
+  - a leading `/` would make the index an absolute path on the machine (`/index.html` in the machine's root instead of the site's)
+
+**25) return answers**
+- a) not emulated: NGINX turns a redirect target like `/new-page` into a full address (`http://localhost:8080/new-page`) in the `location` header
+  - webserv sends the target as written
+  - reason: current HTTP allows addresses starting at `/`; browsers complete them themselves; NGINX behaves differently for legacy reasons which don't need emulating here
+- b) not emulated: NGINX sends text answers (`return 200 "OK"`) with its `default_type`, usually `application/octet-stream` (browser downloads the text)
+  - webserv always sends `text/plain`
+  - reason: browsers display it in tab; makes it easier to just display messages for testing (normal use case) instead of having to download text files
+- c) not emulated: NGINX's special code 444 (close the connection without any answer)
+  - webserv treats 444 like any other code and sends its default page
+  - NOTE: NGINX BEHAVIOR MIGHT BE IMPLEMENTED LATER DOWN THE LINE
