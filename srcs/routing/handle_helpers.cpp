@@ -27,31 +27,25 @@ static const std::map<std::string, std::string> EXTENSION_CATALOGUE = {
 // to be used to find the actual server disk locations of files and directories targeted by GET and DELETE methods
 std::string resolve_to_disk_path(const std::string &req_path, const LocationConfig &location_config)
 {
-	std::string disk_path;
-
 	// the path from the request (req_path) is guaranteed to start with the location path
 	// otherwise, this location wouldn't have been chosen
 
 	// .inheritedRoot() = location inherits root from server = the location path sits on the server root
 	if (location_config.inheritedRoot())
-		disk_path = location_config.root() + req_path;
+		return (location_config.root() + req_path);
+
 	// !.inheritedRoot() = location has own root directive = replaces location path
-	else
-	{
-		// edge case: root wasn't inherited, req_path is "/location" (looking for a folder), location_path is also "/location"
-		if (req_path == location_config.path())
-			return (location_config.root());
 
-		if (location_config.path() == "/")
-			disk_path = location_config.root() + req_path;
-		else
-		{
-			std::string stripped_req_path = req_path.substr(location_config.path().size());
-			disk_path = location_config.root() + stripped_req_path;
-		}
-	}
+	// edge case: req_path is "/location" (looking for a folder), location_path is also "/location"
+	if (req_path == location_config.path())
+		return (location_config.root());
 
-	return (disk_path);
+	// location "/": nothing to strip
+	if (location_config.path() == "/")
+		return (location_config.root() + req_path);
+
+	std::string stripped_req_path = req_path.substr(location_config.path().size());
+	return (location_config.root() + stripped_req_path);
 
 	// TODO: see later if double slash sanitation ever gets necessary
 
