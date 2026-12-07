@@ -3,7 +3,11 @@
 #include "directive_checks.hpp"
 #include "utils.hpp"
 
+#include <filesystem> // for interpreter verification stuff
+#include <iostream>
 #include <string>
+#include <system_error> // for std::error_code
+#include <unistd.h> // for access() (allowed by subject)
 #include <utility> // for std::pair
 #include <vector>
 
@@ -54,9 +58,25 @@ std::pair<std::string, std::string> parse_cgi_handler_pair(const Directive &d)
 
 	std::string interpreter = "";
 	if (d.args.size() == 2)
-		// validity of interpreter path is not checked at parse time
-		// TODO: throw if interpreter path is not absolute (CgiOrder promises an absolute interpreter); only warn on stderr if it doesn't exist / isn't executable
+	{
 		interpreter = d.args[1];
+		// throw if interpreter path is not absolute (CgiOrder promises an absolute interpreter)
+		if (interpreter[0] != '/')
+			throw ConfigError("cgi interpreter \"" + interpreter + "\" in \"cgi\" directive is invalid, it must be an absolute path (start with \"/\")", d.line);
+		// warn on stderr if it doesn't exist / isn't executable / any other issue
+		std::error_code ec;
+		std::filesystem::path path(interpreter); // specific version of interpreter path for ::status()
+		std::filesystem::file_status status = std::filesystem::status(path, ec);
+		std::filesystem::file_type status_type = status.type();
+		if (status_type == std::filesystem::file_type::not_found)
+			std::cerr << "warn: cgi interpreter \"" + interpreter + "\" in line " + std::to_string(d.line) + " not found\n";
+		else if (status_type == std::filesystem::file_type::none)
+			std::cerr << "warn: cgi interpreter \"" + interpreter + "\" in line " + std::to_string(d.line) + " inaccessible\n";
+		else if (status_type != std::filesystem::file_type::regular)
+			std::cerr << "warn: cgi interpreter \"" + interpreter + "\" in line " + std::to_string(d.line) + " is not a file\n";
+		else if (access(interpreter.c_str(), X_OK) != 0)
+			std::cerr << "warn: cgi interpreter \"" + interpreter + "\" in line " + std::to_string(d.line) + " can't be executed by webserv\n";
+	}
 	std::pair<std::string, std::string> pair = { extension, interpreter };
 	return (pair);
 }

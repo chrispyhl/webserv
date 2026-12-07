@@ -142,6 +142,9 @@ server {
 **21) directives without NGINX equivalent**
 - `upload_dir` and `cgi` are webserv's own directives; NGINX doesn't have those
 - `cgi EXTENSION [interpreter path]`: with an interpreter, the script is run by it; without, the script is executed directly
+  - interpreter path must be absolute (starts with `/`), otherwise webserv throws
+  - missing or unusable interpreter (not found, not a file, not executable) only gives a warning; webserv still starts
+  - reason: a missing interpreter on another machine (e.g. no `php-cgi`) shouldn't take down the whole server, only the affected scripts (502)
 
 **22) `root` (mixed root rule)**
 - partially emulated: subject and NGINX disagree on `root`
