@@ -52,7 +52,8 @@ SRC =	$(SRC_DIR)/main.cpp \
 		$(ROUT_DIR)/route_request.cpp \
 		$(ROUT_DIR)/default_response.cpp \
 		$(ROUT_DIR)/handle_get.cpp \
-		$(ROUT_DIR)/handle_helpers.cpp
+		$(ROUT_DIR)/handle_helpers.cpp \
+		$(ROUT_DIR)/handle_cgi.cpp
 
 OBJ = $(patsubst $(SRC_DIR)/%.cpp, $(OBJ_DIR)/%.o, $(SRC))
 DEP = $(OBJ:.o=.d)

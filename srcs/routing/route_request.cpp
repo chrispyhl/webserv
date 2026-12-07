@@ -9,6 +9,7 @@
 #include "default_response.hpp"
 #include "handle_get.hpp"
 #include "utils.hpp"
+#include "handle_cgi.hpp"
 
 #include <set>
 #include <string>
@@ -82,6 +83,9 @@ std::variant<Response, CgiOrder> route_request(const HttpRequest &req, const Lis
 	// allowed!
 	if (location_config.allowedMethods().count(req.get_method()) != 0)
 	{
+		std::optional<std::variant<Response, CgiOrder>> cgi_detector = find_cgi_order(req.get_path(), location_config);
+		if (cgi_detector.has_value()) // = this is a CGI request!
+			return (cgi_detector.value());
 		if (req.get_method() == "GET")
 			return (handle_get(req, server_config, location_config));
 		else
