@@ -7,9 +7,10 @@
 #include "Response.hpp"
 #include "ServerConfig.hpp"
 #include "default_response.hpp"
+#include "handle_cgi.hpp"
+#include "handle_delete.hpp"
 #include "handle_get.hpp"
 #include "utils.hpp"
-#include "handle_cgi.hpp"
 
 #include <set>
 #include <string>
@@ -88,9 +89,11 @@ std::variant<Response, CgiOrder> route_request(const HttpRequest &req, const Lis
 			return (cgi_detector.value());
 		if (req.get_method() == "GET")
 			return (handle_get(req, server_config, location_config));
-		else
-			// TODO: handle other methods!
-			return (build_default_response(501)); // "Not Implemented"
+		if (req.get_method() == "DELETE")
+			return (handle_delete(req, location_config));
+
+		// TODO: handle other methods!
+		return (build_default_response(501)); // "Not Implemented"
 	}
 	// not allowed!
 	else

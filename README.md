@@ -177,3 +177,11 @@ server {
 - c) not emulated: NGINX's special code 444 (close the connection without any answer)
   - webserv treats 444 like any other code and sends its default page
   - NOTE: NGINX BEHAVIOR MIGHT BE IMPLEMENTED LATER DOWN THE LINE
+
+**26) `DELETE` handling**
+- not emulated: NGINX allows `DELETE` methods directed at directories if the Request path ends in `/`; deletes folder and everything inside, regardless of individual file permissions
+- webserv: forbids `DELETE` on all directories with error Response "403 Forbidden"
+- reasoning:
+  - pragmatic reason: subject only asks for *file* deletion
+  - design reason: avoid unintentional wholesale file deletion, which can be dangeous as it would even delete read-only files inside `DELETE`d folder!
+  - lazy reason: Request path ending `/` get trimmed before even reaching `route_request()`
