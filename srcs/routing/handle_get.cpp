@@ -7,35 +7,11 @@
 #include "handle_helpers.hpp"
 
 #include <filesystem> // for std::filesystem::path
-#include <fstream> // for std::ifstream
 #include <set>
 #include <sstream> // for std::ostringstream
 #include <string>
 #include <system_error> // for std::error_code
 #include <vector>
-
-static Response build_get_file_response(const std::string &disk_path)
-{
-	// open filestream in binary mode
-	std::ifstream filestream(disk_path, std::ios_base::binary);
-	// check if readable (catches "chmod 000")
-	if (!filestream.is_open())
-		return (build_default_response(403));
-
-	// every stream has internal buffer object; filestream can write its whole content into std::ostringstream's buffer with ">>"
-	std::ostringstream buffer_dump;
-	filestream >> buffer_dump.rdbuf();
-	// if something went wrong (like disk error) while reading, filestream stops before the end of the file and its eof flag stays unset
-	// extremely rare, but checked here anyway
-	if (!filestream.eof())
-		return (build_default_response(500));
-
-	Response res(200);
-	res.addHeader("content-type", get_content_type(disk_path));
-	res.setBody(buffer_dump.str());
-
-	return (res);
-}
 
 // converts string to percent encoding for usage within <href> (% + 2-digit-hexcode for specific chars that are otherwise not displayable)
 static std::string encode_string(const std::string &str)
@@ -167,7 +143,7 @@ static Response handle_get_directory(const std::string &disk_path, const Locatio
 		if (path_target == NO_PERM)
 			return (build_default_response(403));
 		if (path_target == IS_FILE)
-			return (build_get_file_response(joined_path_string));
+			return (build_file_response(joined_path_string));
 	}
 
 	// CASE 2: folder listing
@@ -192,7 +168,7 @@ Response handle_get(const HttpRequest &req, const ServerConfig &server_config, c
 	if (target_type == OTHER_ERR)
 		return (build_default_response(500));
 	if (target_type == IS_FILE)
-		return (build_get_file_response(disk_path));
+		return (build_file_response(disk_path));
 	if (target_type == IS_DIR)
 		return (handle_get_directory(disk_path, location_config, req));
 	// only possibility left: IS_OTHER, which means its a device file (like /dev/zero), a socket or a named pipe

@@ -1,9 +1,11 @@
 #include "handle_helpers.hpp"
 
 #include "LocationConfig.hpp"
+#include "default_response.hpp"
 #include "utils.hpp"
 
 #include <filesystem>
+#include <fstream> // for std::ifstream
 #include <map>
 #include <string>
 #include <system_error>
@@ -109,4 +111,27 @@ std::string get_content_type(const std::string &disk_path)
 		return ("application/octet-stream");
 	else
 		return (res_it->second);
+}
+
+Response build_file_response(const std::string &disk_path)
+{
+	// open filestream in binary mode
+	std::ifstream filestream(disk_path, std::ios_base::binary);
+	// check if readable (catches "chmod 000")
+	if (!filestream.is_open())
+		return (build_default_response(403));
+
+	// every stream has internal buffer object; filestream can write its whole content into std::ostringstream's buffer with ">>"
+	std::ostringstream buffer_dump;
+	filestream >> buffer_dump.rdbuf();
+	// if something went wrong (like disk error) while reading, filestream stops before the end of the file and its eof flag stays unset
+	// extremely rare, but checked here anyway
+	if (!filestream.eof())
+		return (build_default_response(500));
+
+	Response res(200);
+	res.addHeader("content-type", get_content_type(disk_path));
+	res.setBody(buffer_dump.str());
+
+	return (res);
 }
