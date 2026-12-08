@@ -67,7 +67,7 @@ std::optional<std::variant<Response, CgiOrder>> find_cgi_order(const std::string
 			else
 				access_result = access(cgi_order.script_path.c_str(), R_OK); // can be read (by interpreter later)?
 			if (access_result != 0)
-				return (build_default_response(403));
+				return (build_default_response(403));	// any kind of problem leads to error Reponse
 
 			return (cgi_order);
 		}
