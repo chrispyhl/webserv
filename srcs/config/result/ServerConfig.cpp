@@ -61,7 +61,7 @@ const LocationConfig &ServerConfig::findLocation(const std::string &path) const
 			|| clean_path.substr(0, lc.path().size() + 1) == lc.path() + "/" // = CASE 2)
 			|| lc.path() == clean_path); // = CASE 1)
 		// if there is a match AND EITHER no match was saved so far OR this match is better (= longer) than the saved one => save this one
-		if (matches && (!best_match || lc.path().size() > (*best_match).path().size()))
+		if (matches && (!best_match || lc.path().size() > best_match->path().size()))
 			best_match = &lc;
 	}
 	if (!best_match)

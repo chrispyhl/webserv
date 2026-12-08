@@ -60,7 +60,7 @@ Directive Parser::parseDirective()
 		{
 			if (peek().tokenType() == TokenType::END)
 				throw ConfigError("unexpected end of file, expecting \"}\"", peek().line());
-			directive.children.value().push_back(parseDirective());
+			directive.children->push_back(parseDirective());
 		}
 		// consume }
 		advance();
