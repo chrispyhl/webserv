@@ -23,6 +23,7 @@ static const std::map<std::string, std::string> EXTENSION_CATALOGUE = {
 	{ ".gif", "image/gif" },
 	{ ".svg", "image/svg+xml" },
 	{ ".ico", "image/x-icon" },
+	{ ".webp", "image/webp"},
 	{ ".pdf", "application/pdf" }
 };
 
