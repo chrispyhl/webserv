@@ -47,3 +47,5 @@ class Response
 // free function: status code -> status text (404 -> "Not Found")
 // used by toString() and build_default_response()
 std::string get_status_text(std::size_t status_code);
+// check to see if content-length header should be excluded (true for specific status codes)
+bool is_bodyless(std::size_t code);

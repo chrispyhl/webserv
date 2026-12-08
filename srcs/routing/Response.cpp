@@ -12,6 +12,7 @@ static const std::map<std::size_t, std::string> CODE_CATALOGUE = {
 	{ 301, "Moved Permanently" },
 	{ 302, "Found" },
 	{ 303, "See Other" },
+	{ 304, "Not Modified"},
 	{ 307, "Temporary Redirect" },
 	{ 308, "Permanent Redirect" },
 	{ 400, "Bad Request" },
@@ -52,7 +53,9 @@ std::string Response::toString() const
 			str += h.first + ": " + h.second + "\r\n";
 	}
 	// body size
-	str += "content-length: " + std::to_string(_body.size()) + "\r\n";
+	if (!is_bodyless(_statusCode)) // Responses with no bodies are not expected to have content-length headers
+		str += "content-length: " + std::to_string(_body.size()) + "\r\n";
+	// TODO: implement special behavior for "304 Not Modified" Responses (include content-length header informing about size of targeted file)
 	// close connection?
 	if (_closeConnection)
 		str += "connection: close\r\n";
@@ -116,7 +119,7 @@ bool Response::closeConnection() const
 	return (_closeConnection);
 }
 
-// free function
+// free functions
 std::string get_status_text(std::size_t status_code)
 {
 	auto found = CODE_CATALOGUE.find(status_code);
@@ -141,4 +144,10 @@ std::string get_status_text(std::size_t status_code)
 		default:
 			return ("unknown code");
 	}
+}
+
+// "204 No Content", "304 Not Modified" and 1xx Responses need empty bodies
+bool is_bodyless(std::size_t code)
+{
+	return (code == 204 || code == 304 || (code /100 == 1));
 }
