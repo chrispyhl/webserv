@@ -7,8 +7,10 @@
 #include <filesystem>
 #include <fstream> // for std::ifstream
 #include <map>
+#include <set>
 #include <string>
 #include <system_error>
+#include <utility> // for std::pair
 
 static const std::map<std::string, std::string> EXTENSION_CATALOGUE = {
 	{ ".html", "text/html" },
@@ -23,9 +25,18 @@ static const std::map<std::string, std::string> EXTENSION_CATALOGUE = {
 	{ ".gif", "image/gif" },
 	{ ".svg", "image/svg+xml" },
 	{ ".ico", "image/x-icon" },
-	{ ".webp", "image/webp"},
+	{ ".webp", "image/webp" },
 	{ ".pdf", "application/pdf" }
 };
+
+std::string find_extension(const std::string &value)
+{
+	for (const std::pair<const std::string, std::string> &p : EXTENSION_CATALOGUE)
+		if (p.second == value)
+			return (p.first);
+
+	return ("");
+}
 
 // to be used to find the actual server disk locations of files and directories targeted by GET and DELETE methods
 std::string resolve_to_disk_path(const std::string &req_path, const LocationConfig &location_config)
@@ -120,7 +131,7 @@ Response build_file_response(const std::string &disk_path)
 	std::ifstream filestream(disk_path, std::ios_base::binary);
 	// check if readable (catches "chmod 000")
 	if (!filestream.is_open())
-		return (build_default_response(403));
+		return (build_default_response(403)); // "Forbidden"
 
 	// every stream has internal buffer object; filestream can write its whole content into std::ostringstream's buffer with ">>"
 	std::ostringstream buffer_dump;
@@ -135,4 +146,16 @@ Response build_file_response(const std::string &disk_path)
 	res.setBody(buffer_dump.str());
 
 	return (res);
+}
+
+std::string build_method_header_value(const std::set<std::string> &allowed_methods)
+{
+	std::string header;
+	for (const std::string &s : allowed_methods)
+	{
+		if (!header.empty())
+			header += ", ";
+		header += s;
+	}
+	return (header);
 }

@@ -11,25 +11,13 @@
 #include "handle_delete.hpp"
 #include "handle_get.hpp"
 #include "handle_helpers.hpp"
+#include "handle_post.hpp"
 #include "utils.hpp"
 
 #include <map>
-#include <set>
 #include <string>
 #include <variant>
 #include <vector>
-
-static std::string build_method_header_value(const std::set<std::string> &allowed_methods)
-{
-	std::string header;
-	for (const std::string &s : allowed_methods)
-	{
-		if (!header.empty())
-			header += ", ";
-		header += s;
-	}
-	return (header);
-}
 
 /*
 three shapes of return directives:
@@ -129,9 +117,10 @@ std::variant<Response, CgiOrder> route_request(const HttpRequest &req, const Lis
 			result = cgi_detector.value();
 		else if (req.get_method() == "GET")
 			result = handle_get(req, server_config, location_config);
+		else if (req.get_method() == "POST")
+			result = handle_post(req, location_config);
 		else if (req.get_method() == "DELETE")
 			result = handle_delete(req, location_config);
-		// TODO: handle other methods!
 		else
 			result = build_default_response(501); // "Not Implemented"
 	}

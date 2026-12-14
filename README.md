@@ -183,5 +183,18 @@ server {
 - webserv: forbids `DELETE` on all directories with error Response "403 Forbidden"
 - reasoning:
   - pragmatic reason: subject only asks for *file* deletion
-  - design reason: avoid unintentional wholesale file deletion, which can be dangeous as it would even delete read-only files inside `DELETE`d folder!
+  - design reason: avoid unintentional wholesale file deletion, which can be dangerous as it would even delete read-only files inside `DELETE`d folder!
   - lazy reason: Request path ending `/` get trimmed before even reaching `route_request()`
+
+**27) `POST` handling**
+- Request path provides name for file that is to be uploaded? use that filename on server disk as well
+- no file name in Request path? webserv generates name for file
+  - format: `upload_YEAR-MONTH-DAY_HOUR:MINUTE:SECOND` + extension, if extension is known to webserv, taken from `content-type` header
+  - `_0`, `_1`, ... numbering is inserted before the extension if a file with that name exists upon generation (might happen if several `POST` Requests arrive in the same second)
+- new file uploaded: Response code `201` ("Created")
+- when a `POST` Request target already exists, it is overwritten: Response code `204` ("No Content") (as in: not a new file was created, but an existing file modified)
+  - both are nginx's WebDAV module's behavior for `PUT` methods (nginx itself does not have POST method uploads at all)
+- `POST` Requests can't create new folders in the upload directory: either the parent folders for the file exist or it gets Response code `404` "Not Found"
+  - when a `POST` Request targets an existing folder, it results in a `403` "Forbidden"
+- a non-script `POST` Request targeting a location without an `upload_dir` configured in the .conf file results in Response code `405` "Method Not Allowed"; `allow` header in this Response leaves out `POST` in this case
+
