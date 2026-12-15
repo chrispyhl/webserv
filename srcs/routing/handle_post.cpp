@@ -33,6 +33,31 @@ static std::string find_content_type_extension(const std::string &content_type)
 	return (find_extension(stripped_header_value)); // includes period
 }
 
+static std::string build_filename_with_numeral(const std::string &file_path)
+{
+	std::filesystem::path path(file_path);
+	std::string file_name = path.filename().string();
+
+	// addition of numeral needed?
+	if (identify_disk_path_target(file_path) != NOT_FOUND)
+	{
+		std::string dir_path = path.parent_path().string() + '/';
+		std::string stem = path.stem().string(); // file name without extension
+		std::string extension = path.extension().string();
+		std::size_t affix_nbr = 0;
+		std::string affix_str = "_" + std::to_string(affix_nbr);
+
+		while (identify_disk_path_target(dir_path + stem + affix_str + extension) != NOT_FOUND)
+		{
+			affix_nbr++;
+			affix_str = "_" + std::to_string(affix_nbr);
+		}
+		return (stem + affix_str + extension);
+	}
+	// no numeral needed
+	return (file_name);
+}
+
 // no filename? that means request target is upload folder itself; design decision: generate filename
 // returns the generated file name including extension
 static std::string build_generated_file_name(const std::string &upload_dir_path, const std::string &content_type)
@@ -45,27 +70,16 @@ static std::string build_generated_file_name(const std::string &upload_dir_path,
 	std::string new_name = "upload_" + oss.str();
 	std::string extension = find_content_type_extension(content_type);
 
-	if (identify_disk_path_target(upload_dir_path + "/" + new_name + extension) != NOT_FOUND) // this already exists, so there was a race between two consecutive uploads in the same second --> append "_X" to differenciate files
-	{
-		std::size_t affix_nbr = 0;
-		std::string affix_str = "_" + std::to_string(affix_nbr);
-		while (identify_disk_path_target(upload_dir_path + "/" + new_name + affix_str + extension) != NOT_FOUND)
-		{
-			affix_nbr++;
-			affix_str = "_" + std::to_string(affix_nbr);
-		}
-		new_name += affix_str;
-	}
-	return (new_name + extension);
+	return (build_filename_with_numeral(upload_dir_path + "/" + new_name + extension)); // appends numeral if there was a race condition between two uploads in the same second and a file of that name already exists
 }
 
 // write the file! returns the final Response (error or success)
-static Response write_upload_file(const std::string &disk_path, const std::string &body, bool overwritten, const std::string &location_header_value)
+static Response write_upload_file(const std::string &disk_path, const std::string &body, const std::string &location_header_value)
 {
 	std::ofstream outfile_stream(disk_path, std::ios::binary); // opens out-file-stream to designated disk location in binary mode
 	if (!outfile_stream.is_open()) // missing permission
 		return (build_default_response(403)); // "Forbidden"
-	outfile_stream.write(body.c_str(), body.length()); // write to stream (empties if something exists = overwrite)
+	outfile_stream.write(body.c_str(), body.length()); // write to stream
 	outfile_stream.close(); // leaves diagnostical data in object even after closing
 	if (outfile_stream.fail()) // other error (example: "disk is full")
 	{
@@ -73,11 +87,7 @@ static Response write_upload_file(const std::string &disk_path, const std::strin
 		return (build_default_response(500)); // "Internal Server Error"
 	}
 
-	Response response(200);
-	if (!overwritten)
-		response = build_default_response(201);
-	else
-		response = build_default_response(204);
+	Response response = build_default_response(201);
 	response.addHeader("location", location_header_value);
 
 	return (response);
@@ -85,8 +95,8 @@ static Response write_upload_file(const std::string &disk_path, const std::strin
 
 Response handle_post(const HttpRequest &req, const LocationConfig &location_config)
 {
-	bool overwritten = false; // decides if we return 201 "Created" or 204 "No Content" (standard for overwrites)
-	std::string location_header_value = req.get_path(); // might need reassignment if no filename is given in request
+	std::string location_header_value = req.get_path(); // might need reassignment if no filename is given in request or if file needed renaming
+	std::filesystem::path req_path(req.get_path());
 
 	if (location_config.uploadDirectory().empty())
 		return (build_no_upload_dir_response(location_config));
@@ -95,25 +105,34 @@ Response handle_post(const HttpRequest &req, const LocationConfig &location_conf
 	if (req.get_header("content-type").rfind("multipart/form-data", 0) == 0) // checks if string (content-type header value) starts with info signifying multipart upload; "rfind" looks for the last occurance of a string in a string; making it start at 0 forces it to check pos 0; it can't go further left, so it checks just that
 		return (build_default_response(501)); // "Not Implemented"
 
-	// extract filename: take request path and replace location path with upload dir path
-	std::string disk_path = location_config.uploadDirectory() + req.get_path().substr(location_config.path().length());
+	// build disk_path where the file will actually be saved
+	// sub_path = everything that comes after the location path in the request path (starts with "/"); location "/" has nothing to strip
+	std::string sub_path = req.get_path();
+	if (location_config.path() != "/")
+		sub_path = sub_path.substr(location_config.path().length());
+	std::string disk_path = location_config.uploadDirectory() + sub_path;
 
-	// no filename given? generate one
-	if (disk_path == location_config.uploadDirectory())
+	// no filename given (request targets the location itself)? generate one
+	if (sub_path.empty() || sub_path == "/")
 	{
-		std::string file_name = build_generated_file_name(disk_path, req.get_header("content-type"));
-		disk_path += "/" + file_name;
-		location_header_value += "/" + file_name;
+		std::string new_file_name = build_generated_file_name(location_config.uploadDirectory(), req.get_header("content-type"));
+		// std::filesystem's / operator adds the "/" between folder and name only where needed
+		disk_path = (std::filesystem::path(location_config.uploadDirectory()) / new_file_name).string();
+		location_header_value = (req_path / new_file_name).string();
 	}
 
-	// see if it targets a folder (illegal) or an existing file () (to be overwritten) or nothing (fresh upload)
+	// see if it targets a folder (illegal) or an existing file (needs rename) or nothing (fresh upload)
 	DiskPathTarget path_target = identify_disk_path_target(disk_path);
+	std::string new_file_name; // might be needed; needs to be declared outside switch
 	switch (path_target)
 	{
 		case (IS_DIR):
 			return (build_default_response(403)); // "Forbidden"; can only upload file
-		case (IS_FILE):
-			overwritten = true;
+		case (IS_FILE): // file with identical name found -> this one needs numeric appendix
+			new_file_name = build_filename_with_numeral(disk_path);
+			// swap the file name in both paths: same folder (parent path), new name
+			disk_path = (std::filesystem::path(disk_path).parent_path() / new_file_name).string();
+			location_header_value = (req_path.parent_path() / new_file_name).string();
 			break;
 		case (NOT_FOUND):
 			break; // folder accessible, but no file = fresh upload
@@ -125,13 +144,13 @@ Response handle_post(const HttpRequest &req, const LocationConfig &location_conf
 			return (build_default_response(404)); // "Not Found"
 	}
 
-	// check if parent folders exist
-	std::filesystem::path path(disk_path);
-	DiskPathTarget parent_path_target = identify_disk_path_target(path.parent_path());
+	// check if parent folders exist; attempts to write into a folder that needs to be created are rejected
+	std::filesystem::path parent_path = std::filesystem::path(disk_path).parent_path();
+	DiskPathTarget parent_path_target = identify_disk_path_target(parent_path);
 	if (parent_path_target == NO_PERM)
 		return (build_default_response(403)); // "Forbidden"
 	if (parent_path_target != IS_DIR)
 		return (build_default_response(404)); // "Not Found" / is a file / other error
 
-	return (write_upload_file(disk_path, req.get_body(), overwritten, location_header_value));
+	return (write_upload_file(disk_path, req.get_body(), location_header_value));
 }
