@@ -80,7 +80,7 @@ server {
 
 **9) Gaps in listen addresses**
 - not emulated: NGINX resolves an empty octet to 0 (`127..0.1` -> `127.0.0.1`), which is non-standard
-- same goes for nginx's behavior with missing octets (`12.0.1` becomes `12.0.0.1` as per old IPv4 standard)
+- same goes for NGINX's behavior with missing octets (`12.0.1` becomes `12.0.0.1` as per old IPv4 standard)
 - webserv throws
 
 **10) Multiple `listen` arguments**
@@ -191,12 +191,18 @@ server {
 - no file name in Request path? webserv generates name for file
   - format: `upload_YEAR-MONTH-DAY_HOUR:MINUTE:SECOND` + extension, if extension is known to webserv, taken from `content-type` header
   - `_0`, `_1`, ... numbering is inserted before the extension if a file with that name exists upon generation (might happen if several `POST` Requests arrive in the same second)
-- not emulated: nginx's WebDAV module overwrites existing files (resulting in `204` "No Content")
+- not emulated: NGINX's WebDAV module overwrites existing files (resulting in `204` "No Content")
   - webserv creates the file with a numeric affix before the extension
   - so "example.txt" becomes "example_1.txt" on disk IF "example.txt" and "example_0.txt" already exist
   - reason: uploads come from anonymous visitors; two people's `portrait.jpg` shouldn't replace each other --> better safe than sorry, since a numeric affix can be cleaned up, but an overwritten file is gone for good
-- new file uploaded: Response code `201` ("Created") (behavior of nginx's module "WebDAV"'s `PUT` method [nginx itself has no `POST` uploads])
+- new file uploaded: Response code `201` ("Created") (behavior of NGINX's module "WebDAV"'s `PUT` method [NGINX itself has no `POST` uploads])
 - `POST` Requests can't create new folders in the upload directory: either the parent folders for the file exist or it gets Response code `404` "Not Found"
   - a raw `POST` whose path names an existing folder results in `403` "Forbidden"; exception: the location's own path (`POST /upload`), where a file name is generated instead
 - a non-script `POST` Request targeting a location without an `upload_dir` configured in the .conf file results in Response code `405` "Method Not Allowed"; `allow` header in this Response leaves out `POST` in this case
 
+
+**28) addresses in the config are not verified**
+- emulated: NGINX takes `return` targets and `error_page` addresses from config exactly as written without checking or encoding their characters (for example, umlauts might cause trouble)
+- webserv is slightly more helpful in guarding against faulty configs and checks the basic shape (`error_page` address starts with `/`, a lone `return` target starts with `http://` or `https://`)
+- reason for not guarding further: the config is written by the admin, who writes these values as addresses on purpose; a mistake only breaks their own redirect or error page, not the server
+  - names coming from visitors (upload file names) are a different case: webserv encodes those itself before putting them into the `location` header or a link
