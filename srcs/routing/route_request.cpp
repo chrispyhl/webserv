@@ -29,29 +29,29 @@ three shapes of return directives:
 3) just a code
 - send default response for that code
 */
-static Response build_return_response(const Return &r)
+static Response build_return_response(const Return &return_directive)
 {
 	std::vector<std::size_t> redir_codes = { 301, 302, 303, 307, 308 };
 	// shape 1) actual redirect code + destination
-	if (vector_contains(redir_codes, r.code) && !r.target.empty())
+	if (vector_contains(redir_codes, return_directive.code) && !return_directive.target.empty())
 	{
-		Response res(r.code);
+		Response res(return_directive.code);
 		res.addHeader("content-type", "text/plain");
-		res.addHeader("location", r.target);
-		std::string body = std::to_string(r.code) + " " + get_status_text(r.code);
+		res.addHeader("location", return_directive.target);
+		std::string body = std::to_string(return_directive.code) + " " + get_status_text(return_directive.code);
 		res.setBody(body);
 		return (res);
 	}
 	// shape 2) non-redirect code + text
-	else if (!r.target.empty())
+	else if (!return_directive.target.empty())
 	{
-		Response res(r.code);
+		Response res(return_directive.code);
 		res.addHeader("content-type", "text/plain"); // text/plain: browsers show it as text in the tab
-		res.setBody(r.target);
+		res.setBody(return_directive.target);
 		return (res);
 	}
 	// shape 3) fallthrough
-	return (build_default_response(r.code));
+	return (build_default_response(return_directive.code));
 }
 
 static Response apply_error_page(Response response, const ServerConfig &server_config, const std::map<std::size_t, std::string> &error_pages)
