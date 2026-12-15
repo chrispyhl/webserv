@@ -116,7 +116,7 @@ std::variant<Response, CgiOrder> route_request(const HttpRequest &req, const Lis
 		if (cgi_detector.has_value()) // = this is a CGI request!
 			result = cgi_detector.value();
 		else if (req.get_method() == "GET")
-			result = handle_get(req, server_config, location_config);
+			result = handle_get(req, location_config);
 		else if (req.get_method() == "POST")
 			result = handle_post(req, location_config);
 		else if (req.get_method() == "DELETE")

@@ -2,7 +2,6 @@
 #include "LocationConfig.hpp"
 #include "Request.hpp"
 #include "Response.hpp"
-#include "ServerConfig.hpp"
 #include "default_response.hpp"
 #include "handle_helpers.hpp"
 
@@ -12,57 +11,6 @@
 #include <string>
 #include <system_error> // for std::error_code
 #include <vector>
-
-// converts string to percent encoding for usage within <href> (% + 2-digit-hexcode for specific chars that are otherwise not displayable)
-static std::string encode_string(const std::string &str)
-{
-	std::string res;
-	std::string safe_chars = "-._~/";
-	std::string hex_chars = "0123456789ABCDEF";
-	for (char signed_c : str)
-	{
-		unsigned char c = static_cast<unsigned char>(signed_c);
-		// character fine to copy as is?
-		if (isdigit(c) || isalpha(c) || safe_chars.find(c) != std::string::npos)
-			res += c;
-		// character needs conversion!
-		else
-		{
-			res += "%";
-			// example: SPACE is decimal 32; first digit is (32/16=)2; second digit is (32%16=)0 --> code: "%20"
-			res += hex_chars[c / 16]; // ((c < 16) == 0) leads to a 0 being added; great, since percent codes always need two digits
-			res += hex_chars[c % 16];
-		}
-	}
-	return (res);
-}
-
-// converts string to include specific HTML-escaped characters for presented HTML text
-static std::string escape_string(const std::string &str)
-{
-	std::string res;
-	for (const char c : str)
-	{
-		switch (c)
-		{
-			case ('<'):
-				res += "&lt;"; // = "less than"
-				break;
-			case ('>'):
-				res += "&gt;"; // = "greater than"
-				break;
-			case ('&'):
-				res += "&amp;"; // = ampersand
-				break;
-			case ('\"'):
-				res += "&quot;"; // = quote
-				break;
-			default:
-				res += c;
-		}
-	}
-	return (res);
-}
 
 static Response build_autoindex_response(const std::string &disk_path, const HttpRequest &req)
 {
@@ -154,11 +102,8 @@ static Response handle_get_directory(const std::string &disk_path, const Locatio
 	return (build_default_response(403)); // "Forbidden" = nginx behavior
 }
 
-Response handle_get(const HttpRequest &req, const ServerConfig &server_config, const LocationConfig &location_config)
+Response handle_get(const HttpRequest &req, const LocationConfig &location_config)
 {
-	// configured error pages will need server_config later
-	(void)server_config;
-
 	std::string disk_path = resolve_to_disk_path(req.get_path(), location_config);
 	DiskPathTarget target_type = identify_disk_path_target(disk_path);
 	if (target_type == NOT_FOUND)
