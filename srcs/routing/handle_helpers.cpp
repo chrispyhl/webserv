@@ -4,6 +4,7 @@
 #include "default_response.hpp"
 #include "utils.hpp"
 
+#include <cctype> // for isdigit, isalpha
 #include <filesystem>
 #include <fstream> // for std::ifstream
 #include <map>
@@ -158,4 +159,55 @@ std::string build_method_header_value(const std::set<std::string> &allowed_metho
 		header += s;
 	}
 	return (header);
+}
+
+// converts string to percent encoding for usage within <href> (% + 2-digit-hexcode for specific chars that are otherwise not displayable)
+std::string encode_string(const std::string &str)
+{
+	std::string res;
+	std::string safe_chars = "-._~/";
+	std::string hex_chars = "0123456789ABCDEF";
+	for (char signed_c : str)
+	{
+		unsigned char c = static_cast<unsigned char>(signed_c);
+		// character fine to copy as is?
+		if (isdigit(c) || isalpha(c) || safe_chars.find(c) != std::string::npos)
+			res += c;
+		// character needs conversion!
+		else
+		{
+			res += "%";
+			// example: SPACE is decimal 32; first digit is (32/16=)2; second digit is (32%16=)0 --> code: "%20"
+			res += hex_chars[c / 16]; // ((c < 16) == 0) leads to a 0 being added; great, since percent codes always need two digits
+			res += hex_chars[c % 16];
+		}
+	}
+	return (res);
+}
+
+// converts string to include specific HTML-escaped characters for presented HTML text
+std::string escape_string(const std::string &str)
+{
+	std::string res;
+	for (const char c : str)
+	{
+		switch (c)
+		{
+			case ('<'):
+				res += "&lt;"; // = "less than"
+				break;
+			case ('>'):
+				res += "&gt;"; // = "greater than"
+				break;
+			case ('&'):
+				res += "&amp;"; // = ampersand
+				break;
+			case ('\"'):
+				res += "&quot;"; // = quote
+				break;
+			default:
+				res += c;
+		}
+	}
+	return (res);
 }

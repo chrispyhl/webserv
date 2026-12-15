@@ -11,6 +11,7 @@
 #include <set>
 #include <sstream> // for std::ostringstream
 #include <string>
+#include <vector>
 
 // no upload directory set: error (script locations often have POST but no upload_dir)
 static Response build_no_upload_dir_response(const LocationConfig &location_config)
@@ -73,22 +74,49 @@ static std::string build_generated_file_name(const std::string &upload_dir_path,
 	return (build_filename_with_numeral(upload_dir_path + "/" + new_name + extension)); // appends numeral if there was a race condition between two uploads in the same second and a file of that name already exists
 }
 
-// write the file! returns the final Response (error or success)
-static Response write_upload_file(const std::string &disk_path, const std::string &body, const std::string &location_header_value)
+// write the file unto disk!
+static std::size_t write_upload_file(const std::string &disk_path, const std::string &body)
 {
 	std::ofstream outfile_stream(disk_path, std::ios::binary); // opens out-file-stream to designated disk location in binary mode
 	if (!outfile_stream.is_open()) // missing permission
-		return (build_default_response(403)); // "Forbidden"
+		return (403); // "Forbidden"
 	outfile_stream.write(body.c_str(), body.length()); // write to stream
 	outfile_stream.close(); // leaves diagnostical data in object even after closing
 	if (outfile_stream.fail()) // other error (example: "disk is full")
 	{
 		std::filesystem::remove(disk_path); // delete unfinished file
-		return (build_default_response(500)); // "Internal Server Error"
+		return (500); // "Internal Server Error"
 	}
+	return (201);
+}
 
-	Response response = build_default_response(201);
-	response.addHeader("location", location_header_value);
+// used by raw POST uploads and multipart POST uploads
+static Response build_upload_list_response(const std::vector<std::string> &file_paths)
+{
+	// an empty vector should never reach this function, but sicher ist sicher
+	if (file_paths.empty())
+		return (build_default_response(500)); // "Internal Server Error"
+
+	Response response = build_default_response(201); // "Created"
+	response.addHeader("location", encode_string(file_paths[0])); // got to pick one, so it's just the first (and only for raw POSTs)
+	response.addHeader("content-type", "text/html; charset=utf-8"); // charset info handles umlauts and such
+
+	std::string body = "<html>\n";
+	body += "<head><title>Upload Success</title></head>\n";
+	body += "<body>";
+	body += "<h1>List of uploaded files:</h1><hr><pre>\n";
+	std::size_t upload_nbr = 1;
+	for (const std::string &s : file_paths)
+	{
+		std::filesystem::path filepath(s);
+		std::string file_name = filepath.filename().string();
+		body += std::to_string(upload_nbr) + ") "+ "<a href=\"" + encode_string(s) + "\">" + escape_string(file_name) + "</a>\n";
+		upload_nbr++;
+	}
+	body += "</pre><hr></body>";
+	body += "</html>";
+
+	response.setBody(body);
 
 	return (response);
 }
@@ -152,5 +180,9 @@ Response handle_post(const HttpRequest &req, const LocationConfig &location_conf
 	if (parent_path_target != IS_DIR)
 		return (build_default_response(404)); // "Not Found" / is a file / other error
 
-	return (write_upload_file(disk_path, req.get_body(), location_header_value));
+	std::size_t write_status = write_upload_file(disk_path, req.get_body());
+	if (write_status != 201)
+		return (build_default_response(write_status)); // "403" Forbidden or "500" Internal Server Error
+
+	return (build_upload_list_response({ location_header_value })); // return Response with HTML body listing the file uploads
 }
