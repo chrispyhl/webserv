@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <charconv>
+#include <cstddef>
 #include <stdexcept>
 
 std::string tolower_string(const std::string &str)
@@ -51,4 +52,13 @@ std::string trim_trailing_forward_slashes(const std::string &str)
 	if (until_slash == std::string::npos)
 		return ("/");
 	return (str.substr(0, until_slash + 1));
+}
+
+std::string trim_leading_trailing_chars(const std::string &str, const std::string &to_trim)
+{
+	std::size_t start_pos = str.find_first_not_of(to_trim);
+	std::size_t end_pos = str.find_last_not_of(to_trim) + 1;
+	if (start_pos == std::string::npos)
+		return ("");
+	return (str.substr(start_pos, end_pos - start_pos));
 }
