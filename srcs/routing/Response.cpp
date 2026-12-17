@@ -12,7 +12,7 @@ static const std::map<std::size_t, std::string> CODE_CATALOGUE = {
 	{ 301, "Moved Permanently" },
 	{ 302, "Found" },
 	{ 303, "See Other" },
-	{ 304, "Not Modified"},
+	{ 304, "Not Modified" },
 	{ 307, "Temporary Redirect" },
 	{ 308, "Permanent Redirect" },
 	{ 400, "Bad Request" },
@@ -23,6 +23,7 @@ static const std::map<std::size_t, std::string> CODE_CATALOGUE = {
 	{ 413, "Content Too Large" },
 	{ 414, "URI Too Long" },
 	{ 418, "I'm a teapot" },
+	{ 422, "Unprocessable Entity" },
 	{ 431, "Request Header Fields Too Large" },
 	{ 500, "Internal Server Error" },
 	{ 501, "Not Implemented" },
@@ -149,5 +150,5 @@ std::string get_status_text(std::size_t status_code)
 // "204 No Content", "304 Not Modified" and 1xx Responses need empty bodies
 bool is_bodyless(std::size_t code)
 {
-	return (code == 204 || code == 304 || (code /100 == 1));
+	return (code == 204 || code == 304 || (code / 100 == 1));
 }
