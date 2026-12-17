@@ -205,4 +205,4 @@ server {
 - emulated: NGINX takes `return` targets and `error_page` addresses from config exactly as written without checking or encoding their characters (for example, umlauts might cause trouble)
 - webserv is slightly more helpful in guarding against faulty configs and checks the basic shape (`error_page` address starts with `/`, a lone `return` target starts with `http://` or `https://`)
 - reason for not guarding further: the config is written by the admin, who writes these values as addresses on purpose; a mistake only breaks their own redirect or error page, not the server
-  - names coming from visitors (upload file names) are a different case: webserv encodes those itself before putting them into the `location` header or a link
+  - names coming from visitors (upload file names) are a different case: webserv encodes those itself before putting them into the `location` header or a HTML link
